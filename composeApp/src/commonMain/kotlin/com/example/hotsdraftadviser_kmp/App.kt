@@ -99,6 +99,7 @@ fun App(
     val ownPickScore by viewModel.ownPickScore.collectAsState()
     val theirPickScore by viewModel.theirPickScore.collectAsState()
     val capturedScreen by viewModel.capturedScreen.collectAsState()
+    val ocrResult by viewModel.ocrResult.collectAsState()
 
     val targetUIStateByChoosenMap by viewModel.targetState.collectAsState()
 
@@ -339,6 +340,11 @@ fun App(
                                                     }
                                                 }
 
+                                                // Green OCR Boundary Rectangles Overlay
+                                                com.example.hotsdraftadviser_kmp.composables.OcrBoundaryOverlay(
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+
                                                 // Top-left Badges
                                                 Row(
                                                     modifier = Modifier
@@ -484,6 +490,13 @@ fun App(
                                                     )
                                                 }
                                             }
+
+                                            Spacer(modifier = Modifier.height(12.dp))
+
+                                            // Realtime OCR Recognition Results Window
+                                            com.example.hotsdraftadviser_kmp.composables.OcrResultsCard(
+                                                ocrResult = ocrResult
+                                            )
                                         }
 
                                         // Right Column: Map Search Bar & Map Grid

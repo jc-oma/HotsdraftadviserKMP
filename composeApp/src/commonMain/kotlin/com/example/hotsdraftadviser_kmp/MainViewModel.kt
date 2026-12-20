@@ -41,6 +41,15 @@ class MainViewModel() : ViewModel() {
     private val _isStarRatingMode = MutableStateFlow(false)
     private val _isStreamingEnabled = MutableStateFlow(true)
     private val _capturedScreen = MutableStateFlow<androidx.compose.ui.graphics.ImageBitmap?>(null)
+    private val _ocrResult = MutableStateFlow(com.example.hotsdraftadviser_kmp.dataclasses.OcrResult())
+    private val _recognizedMap = MutableStateFlow<List<String>>(emptyList())
+    private val _recognizedTextsLeft = MutableStateFlow<List<List<String>>>(List(5) { emptyList() })
+    private val _recognizedTextsRight = MutableStateFlow<List<List<String>>>(List(5) { emptyList() })
+
+    val ocrResult: StateFlow<com.example.hotsdraftadviser_kmp.dataclasses.OcrResult> = _ocrResult.asStateFlow()
+    val recognizedMap: StateFlow<List<String>> = _recognizedMap.asStateFlow()
+    val recognizedTextsLeft: StateFlow<List<List<String>>> = _recognizedTextsLeft.asStateFlow()
+    val recognizedTextsRight: StateFlow<List<List<String>>> = _recognizedTextsRight.asStateFlow()
 
     private val _allChampsData = MutableStateFlow<List<ChampData>>(emptyList())
 
@@ -199,7 +208,25 @@ class MainViewModel() : ViewModel() {
     fun captureScreen() {
         viewModelScope.launch(Dispatchers.Default) {
             val bitmap = ScreenCapturer.captureScreen()
-            _capturedScreen.value = bitmap
+            if (bitmap != null) {
+                _capturedScreen.value = bitmap
+                val result = OcrEngine.recognizeText(bitmap)
+                _ocrResult.value = result
+                _recognizedMap.value = result.mapTexts
+                _recognizedTextsLeft.value = result.ownTeamPickTexts
+                _recognizedTextsRight.value = result.theirTeamPickTexts
+
+                if (result.mapTexts.isNotEmpty()) {
+                    val fullMapText = result.mapTexts.joinToString(" ").lowercase()
+                    val matchedMap = mapList.value.find { map ->
+                        fullMapText.contains(map.lowercase()) ||
+                                fullMapText.contains(Utilitys.mapMapNameToDisplayName(map).lowercase())
+                    }
+                    if (matchedMap != null) {
+                        setChosenMapByName(matchedMap)
+                    }
+                }
+            }
         }
     }
 
