@@ -40,6 +40,7 @@ class MainViewModel() : ViewModel() {
     private val _isListMode = MutableStateFlow(false)
     private val _isStarRatingMode = MutableStateFlow(false)
     private val _isStreamingEnabled = MutableStateFlow(true)
+    private val _capturedScreen = MutableStateFlow<androidx.compose.ui.graphics.ImageBitmap?>(null)
 
     private val _allChampsData = MutableStateFlow<List<ChampData>>(emptyList())
 
@@ -64,6 +65,7 @@ class MainViewModel() : ViewModel() {
 
 
     val isStarRatingMode: StateFlow<Boolean> = _isStarRatingMode.asStateFlow()
+    val capturedScreen: StateFlow<androidx.compose.ui.graphics.ImageBitmap?> = _capturedScreen.asStateFlow()
 
     val favFilter: StateFlow<Boolean> = _favFilter.asStateFlow()
     val isCookieBanner: StateFlow<Boolean> = _isCookieBanner.asStateFlow()
@@ -192,6 +194,13 @@ class MainViewModel() : ViewModel() {
 
     fun updateMapsSearchQuery(query: String) {
         _filterMapsString.value = query
+    }
+
+    fun captureScreen() {
+        viewModelScope.launch(Dispatchers.Default) {
+            val bitmap = ScreenCapturer.captureScreen()
+            _capturedScreen.value = bitmap
+        }
     }
 
     fun setChosenMapByName(name: String) {

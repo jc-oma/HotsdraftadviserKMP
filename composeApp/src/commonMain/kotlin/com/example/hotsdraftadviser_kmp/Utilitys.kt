@@ -136,6 +136,28 @@ object Utilitys {
         }
     }
 
+    fun mapMapNameToDisplayName(mapName: String): String {
+        return when (mapName) {
+            "Alterac Pass" -> "Alteracpass"
+            "Battlefield of Eternity" -> "Schlachtfeld der Ewigkeit"
+            "Black Hearts Bay" -> "Schwarzherzbucht"
+            "Braxis Holdout" -> "Endstation Braxis"
+            "Cursed Hollow" -> "Verfluchtes Tal"
+            "Dragonshire" -> "Drachengärten"
+            "Garden of Terror" -> "Garten der Ängste"
+            "Hanamura" -> "Tempel von Hanamura"
+            "Haunted Mines" -> "Geisterminen"
+            "Infernal Shrines" -> "Höllenschreine"
+            "Sky Temple" -> "Himmelstempel"
+            "Tomb of the Spider Queen" -> "Grabkammer der Spinnenkönigin"
+            "Towers of Doom" -> "Türme des Unheils"
+            "Volskaya Foundry" -> "Volskaya-Gießerei"
+            "Warhead Junction" -> "Endstation Sprengkopf"
+            "Lost Caverns" -> "Verlorene Höhlen"
+            else -> mapName
+        }
+    }
+
     /*
     fun mapMapNameToStringRessource(mapName: String): StringResource? {
         when (mapName) {

@@ -1,0 +1,83 @@
+package com.example.hotsdraftadviser_kmp
+
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import kotlinx.coroutines.suspendCancellableCoroutine
+import org.jetbrains.skia.Image
+import kotlin.coroutines.resume
+
+private fun decodeBase64ToBytes(base64Data: String): ByteArray {
+    val cleanBase64 = if (base64Data.contains(",")) base64Data.substringAfter(",") else base64Data
+    val binaryStr = js("atob(cleanBase64)") as String
+    val bytes = ByteArray(binaryStr.length)
+    for (i in 0 until binaryStr.length) {
+        bytes[i] = binaryStr[i].code.toByte()
+    }
+    return bytes
+}
+
+actual object ScreenCapturer {
+    actual suspend fun captureScreen(): ImageBitmap? {
+        val dataUrl = suspendCancellableCoroutine<String?> { cont ->
+            try {
+                val nav = js("navigator")
+                if (nav.mediaDevices && nav.mediaDevices.getDisplayMedia) {
+                    nav.mediaDevices.getDisplayMedia(js("({ video: { cursor: 'always' } })"))
+                        .then { stream: dynamic ->
+                            val video = js("document.createElement('video')")
+                            video.autoplay = true
+                            video.muted = true
+                            video.playsInline = true
+                            video.srcObject = stream
+
+                            var captured = false
+                            val doCapture: () -> Unit = {
+                                if (!captured) {
+                                    captured = true
+                                    js("setTimeout")({
+                                        try {
+                                            val canvas = js("document.createElement('canvas')")
+                                            canvas.width = video.videoWidth ?: 1280
+                                            canvas.height = video.videoHeight ?: 720
+                                            val ctx = canvas.getContext("2d")
+                                            ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+
+                                            val tracks = stream.getTracks()
+                                            for (i in 0 until tracks.length) {
+                                                tracks[i].stop()
+                                            }
+
+                                            val url = canvas.toDataURL("image/png")
+                                            if (cont.isActive) cont.resume(url as String)
+                                        } catch (_: Throwable) {
+                                            if (cont.isActive) cont.resume(null)
+                                        }
+                                    }, 250)
+                                }
+                            }
+
+                            video.onloadedmetadata = doCapture
+                            video.onloadeddata = doCapture
+                            video.play().then(doCapture).catch { doCapture() }
+                            js("setTimeout")(doCapture, 1000)
+                        }
+                        .catch { _: Throwable ->
+                            if (cont.isActive) cont.resume(null)
+                        }
+                } else {
+                    if (cont.isActive) cont.resume(null)
+                }
+            } catch (_: Throwable) {
+                if (cont.isActive) cont.resume(null)
+            }
+        } ?: return null
+
+        return try {
+            val bytes = decodeBase64ToBytes(dataUrl)
+            Image.makeFromEncoded(bytes).toComposeImageBitmap()
+        } catch (e: Throwable) {
+            e.printStackTrace()
+            null
+        }
+    }
+}
