@@ -17,6 +17,8 @@ private fun decodeBase64ToBytes(base64Data: String): ByteArray {
 }
 
 actual object ScreenCapturer {
+    actual val isLiveStreamSupported: Boolean = true
+
     actual suspend fun captureScreen(): ImageBitmap? {
         val dataUrl = suspendCancellableCoroutine<String?> { cont ->
             try {
@@ -79,5 +81,84 @@ actual object ScreenCapturer {
             e.printStackTrace()
             null
         }
+    }
+
+    actual fun startLiveStream(onFrame: (ImageBitmap) -> Unit): Boolean {
+        try {
+            val windowObj = js("window")
+            val nav = js("navigator")
+            if (!nav.mediaDevices || !nav.mediaDevices.getDisplayMedia) return false
+
+            stopLiveStream()
+
+            nav.mediaDevices.getDisplayMedia(js("({ video: { cursor: 'always' } })"))
+                .then { stream: dynamic ->
+                    val video = js("document.createElement('video')")
+                    video.autoplay = true
+                    video.muted = true
+                    video.playsInline = true
+                    video.srcObject = stream
+
+                    windowObj._hotsLiveStreamVideo = video
+                    windowObj._hotsLiveStreamMediaStream = stream
+
+                    val grabFrame: () -> Unit = {
+                        try {
+                            val vW = video.videoWidth ?: 0
+                            val vH = video.videoHeight ?: 0
+                            if (vW > 0 && vH > 0) {
+                                val canvas = js("document.createElement('canvas')")
+                                canvas.width = vW
+                                canvas.height = vH
+                                val ctx = canvas.getContext("2d")
+                                ctx.drawImage(video, 0, 0, vW, vH)
+                                val url = canvas.toDataURL("image/png") as String
+                                val bytes = decodeBase64ToBytes(url)
+                                val bitmap = Image.makeFromEncoded(bytes).toComposeImageBitmap()
+                                onFrame(bitmap)
+                            }
+                        } catch (e: Throwable) {
+                            e.printStackTrace()
+                        }
+                    }
+
+                    val tracks = stream.getVideoTracks()
+                    if (tracks.length > 0) {
+                        tracks[0].onended = {
+                            stopLiveStream()
+                        }
+                    }
+
+                    video.play().then {
+                        windowObj._hotsLiveStreamInterval = js("setInterval")(grabFrame, 500)
+                    }
+                }
+                .catch { _: Throwable -> }
+            return true
+        } catch (e: Throwable) {
+            e.printStackTrace()
+            return false
+        }
+    }
+
+    actual fun stopLiveStream() {
+        try {
+            val windowObj = js("window")
+            if (windowObj._hotsLiveStreamInterval) {
+                js("clearInterval")(windowObj._hotsLiveStreamInterval)
+                windowObj._hotsLiveStreamInterval = null
+            }
+            if (windowObj._hotsLiveStreamMediaStream) {
+                val tracks = windowObj._hotsLiveStreamMediaStream.getTracks()
+                for (i in 0 until tracks.length) {
+                    tracks[i].stop()
+                }
+                windowObj._hotsLiveStreamMediaStream = null
+            }
+            if (windowObj._hotsLiveStreamVideo) {
+                windowObj._hotsLiveStreamVideo.srcObject = null
+                windowObj._hotsLiveStreamVideo = null
+            }
+        } catch (_: Throwable) {}
     }
 }

@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.Job
+import androidx.compose.ui.graphics.ImageBitmap
 import kotlin.collections.emptyList
 import kotlin.collections.get
 import kotlin.text.get
@@ -40,11 +42,16 @@ class MainViewModel() : ViewModel() {
     private val _isListMode = MutableStateFlow(false)
     private val _isStarRatingMode = MutableStateFlow(false)
     private val _isStreamingEnabled = MutableStateFlow(true)
+    private val _isLiveCaptureActive = MutableStateFlow(false)
     private val _capturedScreen = MutableStateFlow<androidx.compose.ui.graphics.ImageBitmap?>(null)
     private val _ocrResult = MutableStateFlow(com.example.hotsdraftadviser_kmp.dataclasses.OcrResult())
     private val _recognizedMap = MutableStateFlow<List<String>>(emptyList())
     private val _recognizedTextsLeft = MutableStateFlow<List<List<String>>>(List(5) { emptyList() })
     private val _recognizedTextsRight = MutableStateFlow<List<List<String>>>(List(5) { emptyList() })
+
+    val isLiveCaptureActive: StateFlow<Boolean> = _isLiveCaptureActive.asStateFlow()
+    val isLiveStreamSupported: Boolean get() = ScreenCapturer.isLiveStreamSupported
+    private var ocrJob: Job? = null
 
     val ocrResult: StateFlow<com.example.hotsdraftadviser_kmp.dataclasses.OcrResult> = _ocrResult.asStateFlow()
     val recognizedMap: StateFlow<List<String>> = _recognizedMap.asStateFlow()
@@ -205,28 +212,62 @@ class MainViewModel() : ViewModel() {
         _filterMapsString.value = query
     }
 
+    fun processOcrBitmap(bitmap: ImageBitmap) {
+        if (ocrJob?.isActive == true) return
+        ocrJob = viewModelScope.launch(Dispatchers.Default) {
+            _capturedScreen.value = bitmap
+            val result = OcrEngine.recognizeText(bitmap)
+            _ocrResult.value = result
+            _recognizedMap.value = result.mapTexts
+            _recognizedTextsLeft.value = result.ownTeamPickTexts
+            _recognizedTextsRight.value = result.theirTeamPickTexts
+
+            if (result.mapTexts.isNotEmpty()) {
+                val fullMapText = result.mapTexts.joinToString(" ").lowercase()
+                val matchedMap = mapList.value.find { map ->
+                    fullMapText.contains(map.lowercase()) ||
+                            fullMapText.contains(Utilitys.mapMapNameToDisplayName(map).lowercase())
+                }
+                if (matchedMap != null) {
+                    setChosenMapByName(matchedMap)
+                }
+            }
+        }
+    }
+
     fun captureScreen() {
+        if (_isLiveCaptureActive.value) {
+            stopLiveCapture()
+        }
         viewModelScope.launch(Dispatchers.Default) {
             val bitmap = ScreenCapturer.captureScreen()
             if (bitmap != null) {
-                _capturedScreen.value = bitmap
-                val result = OcrEngine.recognizeText(bitmap)
-                _ocrResult.value = result
-                _recognizedMap.value = result.mapTexts
-                _recognizedTextsLeft.value = result.ownTeamPickTexts
-                _recognizedTextsRight.value = result.theirTeamPickTexts
-
-                if (result.mapTexts.isNotEmpty()) {
-                    val fullMapText = result.mapTexts.joinToString(" ").lowercase()
-                    val matchedMap = mapList.value.find { map ->
-                        fullMapText.contains(map.lowercase()) ||
-                                fullMapText.contains(Utilitys.mapMapNameToDisplayName(map).lowercase())
-                    }
-                    if (matchedMap != null) {
-                        setChosenMapByName(matchedMap)
-                    }
-                }
+                processOcrBitmap(bitmap)
             }
+        }
+    }
+
+    fun startLiveCapture() {
+        if (_isLiveCaptureActive.value) return
+        _isLiveCaptureActive.value = true
+        val started = ScreenCapturer.startLiveStream { bitmap ->
+            processOcrBitmap(bitmap)
+        }
+        if (!started) {
+            _isLiveCaptureActive.value = false
+        }
+    }
+
+    fun stopLiveCapture() {
+        _isLiveCaptureActive.value = false
+        ScreenCapturer.stopLiveStream()
+    }
+
+    fun toggleLiveCapture() {
+        if (_isLiveCaptureActive.value) {
+            stopLiveCapture()
+        } else {
+            startLiveCapture()
         }
     }
 

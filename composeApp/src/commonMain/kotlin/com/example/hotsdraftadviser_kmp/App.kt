@@ -99,6 +99,7 @@ fun App(
     val ownPickScore by viewModel.ownPickScore.collectAsState()
     val theirPickScore by viewModel.theirPickScore.collectAsState()
     val capturedScreen by viewModel.capturedScreen.collectAsState()
+    val isLiveCaptureActive by viewModel.isLiveCaptureActive.collectAsState()
     val ocrResult by viewModel.ocrResult.collectAsState()
 
     val targetUIStateByChoosenMap by viewModel.targetState.collectAsState()
@@ -345,18 +346,53 @@ fun App(
                                                     modifier = Modifier.fillMaxSize()
                                                 )
 
-                                                // Center Overlay: Capture Screen Button
-                                                Box(
+                                                // Center Overlay: Capture Screen & Live OCR Buttons
+                                                Row(
                                                     modifier = Modifier
                                                         .align(Alignment.Center)
-                                                        .background(Color.Black.copy(alpha = 0.6f), shape = RoundedCornerShape(20.dp))
-                                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                                        .background(Color.Black.copy(alpha = 0.65f), shape = RoundedCornerShape(20.dp))
+                                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
                                                 ) {
-                                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                                        CameraIcon(tint = Color.White, size = 14.dp)
+                                                    if (viewModel.isLiveStreamSupported) {
+                                                        // Live OCR Button
+                                                        Row(
+                                                            modifier = Modifier
+                                                                .clip(RoundedCornerShape(12.dp))
+                                                                .background(if (isLiveCaptureActive) Color(0xFFEF4444) else Color(0xFF1E293B))
+                                                                .clickable { viewModel.toggleLiveCapture() }
+                                                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(8.dp)
+                                                                    .background(if (isLiveCaptureActive) Color.White else Color(0xFF10B981), CircleShape)
+                                                            )
+                                                            Spacer(modifier = Modifier.width(6.dp))
+                                                            Text(
+                                                                text = if (isLiveCaptureActive) "Live Stopp" else "Live-OCR",
+                                                                color = Color.White,
+                                                                fontSize = 11.sp,
+                                                                fontWeight = FontWeight.Bold
+                                                            )
+                                                        }
+                                                    }
+
+                                                    // Single Capture Button
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(12.dp))
+                                                            .background(Color(0xFF1E293B))
+                                                            .clickable { viewModel.captureScreen() }
+                                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        CameraIcon(tint = Color.White, size = 12.dp)
                                                         Spacer(modifier = Modifier.width(6.dp))
                                                         Text(
-                                                            text = if (capturedScreen != null) "Erneut erfassen" else "Bildschirm erfassen",
+                                                            text = if (capturedScreen != null && !isLiveCaptureActive) "Erneut erfassen" else "Einzelbild",
                                                             color = Color.White,
                                                             fontSize = 11.sp,
                                                             fontWeight = FontWeight.Bold
@@ -405,17 +441,20 @@ fun App(
                                                     .padding(horizontal = 14.dp, vertical = 14.dp)
                                             ) {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    val (statusDotColor, statusText) = when {
+                                                        isLiveCaptureActive -> Color(0xFFEF4444) to "Live-OCR aktiv • Bildschirm wird fortlaufend analysiert"
+                                                        capturedScreen != null -> Color(0xFF00F2FE) to "Bildschirm erfasst • Wähle die aktuelle Karte für den Draft"
+                                                        else -> Color(0xFF10B981) to "Bereit • Starte Live-OCR oder erfasse ein Einzelbild"
+                                                    }
+
                                                     Box(
                                                         modifier = Modifier
                                                             .size(10.dp)
-                                                            .background(Color(0xFF00F2FE), shape = CircleShape)
+                                                            .background(statusDotColor, shape = CircleShape)
                                                     )
                                                     Spacer(modifier = Modifier.width(10.dp))
                                                     Text(
-                                                        text = if (capturedScreen != null)
-                                                            "Bildschirm erfasst • Wähle die aktuelle Karte für den Draft"
-                                                        else
-                                                            "Live-Stream aktiv • Wähle die aktuelle Karte für den Draft",
+                                                        text = statusText,
                                                         color = Color.White,
                                                         fontSize = 12.sp,
                                                         fontWeight = FontWeight.Medium
