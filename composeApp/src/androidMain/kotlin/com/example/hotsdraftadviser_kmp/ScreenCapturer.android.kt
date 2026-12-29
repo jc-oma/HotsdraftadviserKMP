@@ -9,7 +9,10 @@ actual object ScreenCapturer {
         return null
     }
 
-    actual fun startLiveStream(onFrame: (ImageBitmap) -> Unit): Boolean {
+    actual fun startLiveStream(
+        onFrame: (ImageBitmap) -> Unit,
+        onStopped: (() -> Unit)?
+    ): Boolean {
         return false
     }
 

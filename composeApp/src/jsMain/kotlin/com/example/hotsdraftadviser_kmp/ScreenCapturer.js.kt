@@ -38,19 +38,25 @@ actual object ScreenCapturer {
                                     captured = true
                                     js("setTimeout")({
                                         try {
-                                            val canvas = js("document.createElement('canvas')")
-                                            canvas.width = video.videoWidth ?: 1280
-                                            canvas.height = video.videoHeight ?: 720
-                                            val ctx = canvas.getContext("2d")
-                                            ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+                                            val rawCanvas = js("document.createElement('canvas')")
+                                            rawCanvas.width = video.videoWidth ?: 1280
+                                            rawCanvas.height = video.videoHeight ?: 720
+                                            val ctx = rawCanvas.getContext("2d")
+                                            ctx.drawImage(video, 0, 0, rawCanvas.width, rawCanvas.height)
 
                                             val tracks = stream.getTracks()
                                             for (i in 0 until tracks.length) {
                                                 tracks[i].stop()
                                             }
 
-                                            val url = canvas.toDataURL("image/png")
-                                            if (cont.isActive) cont.resume(url as String)
+                                            val windowObj = js("window")
+                                            val processedCanvas = if (windowObj._hotsApplyMaskAndEnhance != null) {
+                                                js("window._hotsApplyMaskAndEnhance(rawCanvas)")
+                                            } else rawCanvas
+
+                                            val url = processedCanvas.toDataURL("image/png") as String
+                                            windowObj._lastCapturedDataUrl = url
+                                            if (cont.isActive) cont.resume(url)
                                         } catch (_: Throwable) {
                                             if (cont.isActive) cont.resume(null)
                                         }
@@ -83,7 +89,10 @@ actual object ScreenCapturer {
         }
     }
 
-    actual fun startLiveStream(onFrame: (ImageBitmap) -> Unit): Boolean {
+    actual fun startLiveStream(
+        onFrame: (ImageBitmap) -> Unit,
+        onStopped: (() -> Unit)?
+    ): Boolean {
         try {
             val windowObj = js("window")
             val nav = js("navigator")
@@ -101,18 +110,25 @@ actual object ScreenCapturer {
 
                     windowObj._hotsLiveStreamVideo = video
                     windowObj._hotsLiveStreamMediaStream = stream
+                    windowObj._hotsLiveStreamOnStopped = onStopped
 
                     val grabFrame: () -> Unit = {
                         try {
                             val vW = video.videoWidth ?: 0
                             val vH = video.videoHeight ?: 0
                             if (vW > 0 && vH > 0) {
-                                val canvas = js("document.createElement('canvas')")
-                                canvas.width = vW
-                                canvas.height = vH
-                                val ctx = canvas.getContext("2d")
+                                val rawCanvas = js("document.createElement('canvas')")
+                                rawCanvas.width = vW
+                                rawCanvas.height = vH
+                                val ctx = rawCanvas.getContext("2d")
                                 ctx.drawImage(video, 0, 0, vW, vH)
-                                val url = canvas.toDataURL("image/png") as String
+
+                                val processedCanvas = if (windowObj._hotsApplyMaskAndEnhance != null) {
+                                    js("window._hotsApplyMaskAndEnhance(rawCanvas)")
+                                } else rawCanvas
+
+                                val url = processedCanvas.toDataURL("image/png") as String
+                                windowObj._lastCapturedDataUrl = url
                                 val bytes = decodeBase64ToBytes(url)
                                 val bitmap = Image.makeFromEncoded(bytes).toComposeImageBitmap()
                                 onFrame(bitmap)
@@ -130,10 +146,13 @@ actual object ScreenCapturer {
                     }
 
                     video.play().then {
-                        windowObj._hotsLiveStreamInterval = js("setInterval")(grabFrame, 500)
+                        grabFrame()
+                        windowObj._hotsLiveStreamInterval = js("setInterval")(grabFrame, 800)
                     }
                 }
-                .catch { _: Throwable -> }
+                .catch { _: Throwable ->
+                    stopLiveStream()
+                }
             return true
         } catch (e: Throwable) {
             e.printStackTrace()
@@ -159,6 +178,9 @@ actual object ScreenCapturer {
                 windowObj._hotsLiveStreamVideo.srcObject = null
                 windowObj._hotsLiveStreamVideo = null
             }
+            val onStopped = windowObj._hotsLiveStreamOnStopped as? (() -> Unit)
+            windowObj._hotsLiveStreamOnStopped = null
+            onStopped?.invoke()
         } catch (_: Throwable) {}
     }
 }

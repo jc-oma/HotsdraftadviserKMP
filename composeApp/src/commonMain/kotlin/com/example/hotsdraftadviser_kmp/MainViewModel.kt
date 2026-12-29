@@ -250,9 +250,14 @@ class MainViewModel() : ViewModel() {
     fun startLiveCapture() {
         if (_isLiveCaptureActive.value) return
         _isLiveCaptureActive.value = true
-        val started = ScreenCapturer.startLiveStream { bitmap ->
-            processOcrBitmap(bitmap)
-        }
+        val started = ScreenCapturer.startLiveStream(
+            onFrame = { bitmap ->
+                processOcrBitmap(bitmap)
+            },
+            onStopped = {
+                _isLiveCaptureActive.value = false
+            }
+        )
         if (!started) {
             _isLiveCaptureActive.value = false
         }

@@ -28,15 +28,17 @@ private external fun jsAtob(str: String): String
 
             const capture = () => {
                 try {
-                    const canvas = document.createElement('canvas');
-                    canvas.width = video.videoWidth || 1280;
-                    canvas.height = video.videoHeight || 720;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                    const rawCanvas = document.createElement('canvas');
+                    rawCanvas.width = video.videoWidth || 1280;
+                    rawCanvas.height = video.videoHeight || 720;
+                    const ctx = rawCanvas.getContext('2d');
+                    ctx.drawImage(video, 0, 0, rawCanvas.width, rawCanvas.height);
                     
                     stream.getTracks().forEach(track => track.stop());
                     
-                    const dataUrl = canvas.toDataURL('image/png');
+                    const processedCanvas = window._hotsApplyMaskAndEnhance ? window._hotsApplyMaskAndEnhance(rawCanvas) : rawCanvas;
+                    const dataUrl = processedCanvas.toDataURL('image/png');
+                    window._lastCapturedDataUrl = dataUrl;
                     onSuccess(dataUrl);
                 } catch (e) {
                     stream.getTracks().forEach(track => track.stop());
@@ -67,7 +69,7 @@ private external fun jsCaptureDisplayMedia(
 )
 
 @JsFun("""
-(onFrame, onError) => {
+(onFrame, onStopped, onError) => {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
         onError("getDisplayMedia not available in this browser context.");
         return;
@@ -90,40 +92,63 @@ private external fun jsCaptureDisplayMedia(
 
             window._hotsLiveStreamVideo = video;
             window._hotsLiveStreamMediaStream = stream;
+            window._hotsLiveStreamOnStopped = onStopped;
 
             const grabFrame = () => {
                 if (!video.videoWidth || !video.videoHeight) return;
                 try {
-                    const canvas = document.createElement('canvas');
-                    canvas.width = video.videoWidth;
-                    canvas.height = video.videoHeight;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                    const dataUrl = canvas.toDataURL('image/png');
+                    const rawCanvas = document.createElement('canvas');
+                    rawCanvas.width = video.videoWidth;
+                    rawCanvas.height = video.videoHeight;
+                    const ctx = rawCanvas.getContext('2d');
+                    ctx.drawImage(video, 0, 0, rawCanvas.width, rawCanvas.height);
+                    
+                    const processedCanvas = window._hotsApplyMaskAndEnhance ? window._hotsApplyMaskAndEnhance(rawCanvas) : rawCanvas;
+                    const dataUrl = processedCanvas.toDataURL('image/png');
+                    window._lastCapturedDataUrl = dataUrl;
                     onFrame(dataUrl);
                 } catch (e) {
                     console.error("Live frame capture error", e);
                 }
             };
 
-            stream.getVideoTracks()[0].onended = () => {
-                if (window._hotsLiveStreamInterval) {
-                    clearInterval(window._hotsLiveStreamInterval);
-                    window._hotsLiveStreamInterval = null;
-                }
-            };
+            const track = stream.getVideoTracks()[0];
+            if (track) {
+                track.onended = () => {
+                    if (window._hotsLiveStreamInterval) {
+                        clearInterval(window._hotsLiveStreamInterval);
+                        window._hotsLiveStreamInterval = null;
+                    }
+                    if (window._hotsLiveStreamOnStopped) {
+                        window._hotsLiveStreamOnStopped();
+                        window._hotsLiveStreamOnStopped = null;
+                    }
+                };
+            }
 
             video.play().then(() => {
-                window._hotsLiveStreamInterval = setInterval(grabFrame, 500);
-            }).catch((err) => onError(err.toString()));
+                grabFrame();
+                window._hotsLiveStreamInterval = setInterval(grabFrame, 800);
+            }).catch((err) => {
+                if (window._hotsLiveStreamOnStopped) {
+                    window._hotsLiveStreamOnStopped();
+                    window._hotsLiveStreamOnStopped = null;
+                }
+                onError(err.toString());
+            });
         })
         .catch((err) => {
+            if (window._hotsLiveStreamOnStopped) {
+                window._hotsLiveStreamOnStopped();
+                window._hotsLiveStreamOnStopped = null;
+            }
             onError(err.toString());
         });
 }
 """)
 private external fun jsStartLiveDisplayMedia(
     onFrame: (String) -> Unit,
+    onStopped: () -> Unit,
     onError: (String) -> Unit
 )
 
@@ -140,6 +165,10 @@ private external fun jsStartLiveDisplayMedia(
     if (window._hotsLiveStreamVideo) {
         window._hotsLiveStreamVideo.srcObject = null;
         window._hotsLiveStreamVideo = null;
+    }
+    if (window._hotsLiveStreamOnStopped) {
+        window._hotsLiveStreamOnStopped();
+        window._hotsLiveStreamOnStopped = null;
     }
 }
 """)
@@ -164,7 +193,10 @@ actual object ScreenCapturer {
         return decodeDataUrlToBitmap(dataUrl)
     }
 
-    actual fun startLiveStream(onFrame: (ImageBitmap) -> Unit): Boolean {
+    actual fun startLiveStream(
+        onFrame: (ImageBitmap) -> Unit,
+        onStopped: (() -> Unit)?
+    ): Boolean {
         try {
             jsStartLiveDisplayMedia(
                 onFrame = { dataUrl ->
@@ -173,13 +205,18 @@ actual object ScreenCapturer {
                         onFrame(bitmap)
                     }
                 },
+                onStopped = {
+                    onStopped?.invoke()
+                },
                 onError = { err ->
                     println("WASM Live capture error: $err")
+                    onStopped?.invoke()
                 }
             )
             return true
         } catch (e: Throwable) {
             e.printStackTrace()
+            onStopped?.invoke()
             return false
         }
     }

@@ -32,7 +32,10 @@ actual object ScreenCapturer {
         }
     }
 
-    actual fun startLiveStream(onFrame: (ImageBitmap) -> Unit): Boolean {
+    actual fun startLiveStream(
+        onFrame: (ImageBitmap) -> Unit,
+        onStopped: (() -> Unit)?
+    ): Boolean {
         stopLiveStream()
         liveStreamJob = CoroutineScope(Dispatchers.Default).launch {
             while (isActive) {
@@ -40,7 +43,7 @@ actual object ScreenCapturer {
                 if (bitmap != null) {
                     onFrame(bitmap)
                 }
-                delay(500)
+                delay(800)
             }
         }
         return true
