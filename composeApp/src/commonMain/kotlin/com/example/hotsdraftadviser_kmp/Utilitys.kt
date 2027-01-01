@@ -88,8 +88,10 @@ object Utilitys {
             "Stukov" -> return Difficulty.HARD
             "Sylvanas" -> return Difficulty.HARD
             "Tassadar" -> return Difficulty.HARD
+            "TheButcher" -> return Difficulty.HARD
             "Butcher" -> return Difficulty.HARD
             "LostVikings" -> return Difficulty.EXTREME
+            "TheLostVikings" -> return Difficulty.EXTREME
             "Thrall" -> return Difficulty.MEDIUM
             "Tracer" -> return Difficulty.HARD
             "Tychus" -> return Difficulty.HARD
@@ -261,7 +263,9 @@ object Utilitys {
             "Stukov" -> return Res.drawable.stukov_card_portrait
             "Sylvanas" -> return Res.drawable.sylvanas_card_portrait
             "Tassadar" -> return Res.drawable.tassadar_card_portrait
+            "TheButcher" -> return Res.drawable.thebutcher_card_portrait
             "Butcher" -> return Res.drawable.thebutcher_card_portrait
+            "TheLostVikings" -> return Res.drawable.thelostvikings_card_portrait
             "LostVikings" -> return Res.drawable.thelostvikings_card_portrait
             "Thrall" -> return Res.drawable.thrall_card_portrait
             "Tracer" -> return Res.drawable.tracer_card_portrait
@@ -462,7 +466,9 @@ object Utilitys {
             "Stukov" -> return GameOrigin.STARCRAFT
             "Sylvanas" -> return GameOrigin.WARCRAFT
             "Tassadar" -> return GameOrigin.STARCRAFT
+            "TheButcher" -> return GameOrigin.DIABLO
             "Butcher" -> return GameOrigin.DIABLO
+            "TheLostVikings" -> return GameOrigin.NEXUS
             "LostVikings" -> return GameOrigin.NEXUS
             "Thrall" -> return GameOrigin.WARCRAFT
             "Tracer" -> return GameOrigin.OVERWATCH
