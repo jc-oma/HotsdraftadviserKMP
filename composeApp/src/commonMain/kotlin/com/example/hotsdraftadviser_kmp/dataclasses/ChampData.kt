@@ -8,6 +8,14 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class ChampRoleICVData(
+    @SerialName("Role")
+    val Role: String = "",
+    @SerialName("Tier")
+    val Tier: String = ""
+)
+
+@Serializable
 data class ChampData(
     var key: Int = nextKey(),
     @SerialName("ChampName")
@@ -34,7 +42,11 @@ data class ChampData(
     var isAFavoriteChamp: Boolean = false,
     var difficulty: Difficulty = Difficulty.EASY,
     var origin: GameOrigin? = null,
-    var localName: String? = null
+    var localName: String = ChampName,
+    @SerialName("ChampRoleICV")
+    val ChampRoleICV: List<ChampRoleICVData> = emptyList(),
+    val current_winrate: String = "52.0%",
+    val pickPos: Int = 0
 ) {
     companion object {
         private var keyCounter = 0

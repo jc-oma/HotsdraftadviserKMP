@@ -42,6 +42,26 @@ class MainViewModel() : ViewModel() {
     private val _isListMode = MutableStateFlow(false)
     private val _isStarRatingMode = MutableStateFlow(false)
     private val _isStreamingEnabled = MutableStateFlow(true)
+    val isStreamingEnabled: StateFlow<Boolean> = _isStreamingEnabled.asStateFlow()
+
+    private val _isKeepScreenOn = MutableStateFlow(true)
+    val isKeepScreenOn: StateFlow<Boolean> = _isKeepScreenOn.asStateFlow()
+
+    private val _userSlotIndex = MutableStateFlow<Int?>(null)
+    val userSlotIndex: StateFlow<Int?> = _userSlotIndex.asStateFlow()
+
+    private val _resetCounter = MutableStateFlow(0)
+    val resetCounter: StateFlow<Int> = _resetCounter.asStateFlow()
+
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val _loadingProgress = MutableStateFlow(1.0f)
+    val loadingProgress: StateFlow<Float> = _loadingProgress.asStateFlow()
+
+    private val _loadingStatusText = MutableStateFlow("Bereit")
+    val loadingStatusText: StateFlow<String> = _loadingStatusText.asStateFlow()
+
     private val _isLiveCaptureActive = MutableStateFlow(false)
     private val _capturedScreen = MutableStateFlow<androidx.compose.ui.graphics.ImageBitmap?>(null)
     private val _ocrResult = MutableStateFlow(com.example.hotsdraftadviser_kmp.dataclasses.OcrResult())
@@ -57,6 +77,14 @@ class MainViewModel() : ViewModel() {
     val recognizedMap: StateFlow<List<String>> = _recognizedMap.asStateFlow()
     val recognizedTextsLeft: StateFlow<List<List<String>>> = _recognizedTextsLeft.asStateFlow()
     val recognizedTextsRight: StateFlow<List<List<String>>> = _recognizedTextsRight.asStateFlow()
+    private val _ocrContrast = MutableStateFlow(1.4f)
+    val ocrContrast: StateFlow<Float> = _ocrContrast.asStateFlow()
+    private val _ocrBrightness = MutableStateFlow(0f)
+    val ocrBrightness: StateFlow<Float> = _ocrBrightness.asStateFlow()
+    private val _ocrThreshold = MutableStateFlow(0f)
+    val ocrThreshold: StateFlow<Float> = _ocrThreshold.asStateFlow()
+    private val _ocrScale = MutableStateFlow(1.0f)
+    val ocrScale: StateFlow<Float> = _ocrScale.asStateFlow()
 
     private val _allChampsData = MutableStateFlow<List<ChampData>>(emptyList())
 
@@ -99,6 +127,48 @@ class MainViewModel() : ViewModel() {
 
     val pickedTheirTeamChamps: StateFlow<List<ChampData>> = getPickedTheirTeamChamps(TeamSide.THEIR)
     val pickedOwnTeamChamps: StateFlow<List<ChampData>> = getPickedTheirTeamChamps(TeamSide.OWN)
+    val ownBannedChamps: StateFlow<List<ChampData>> = getPickedTheirTeamChamps(TeamSide.BANNEDOWN)
+    val theirsBannedChamps: StateFlow<List<ChampData>> = getPickedTheirTeamChamps(TeamSide.BANNEDTHEIR)
+
+    fun toggleStreaming() {
+        _isStreamingEnabled.value = !_isStreamingEnabled.value
+    }
+
+    fun toggleKeepScreenOn() {
+        _isKeepScreenOn.value = !_isKeepScreenOn.value
+    }
+
+    fun toggleUserSlotIndex(index: Int) {
+        _userSlotIndex.value = if (_userSlotIndex.value == index) null else index
+    }
+
+    fun removeBan(index: Int, teamSide: TeamSide) {
+        removePick(index, teamSide)
+    }
+
+    fun pickByTextRecognition(champList: List<String>, teamSide: TeamSide) {
+        viewModelScope.launch {
+            val allChamps = _allChampsData.value
+            for (name in champList) {
+                val matched = allChamps.find { champ ->
+                    champ.ChampName.equals(name, ignoreCase = true) ||
+                            champ.localName.equals(name, ignoreCase = true)
+                }
+                if (matched != null && !matched.isPicked) {
+                    val updated = matched.copy(isPicked = true, pickedBy = teamSide)
+                    _allChampsData.value = _allChampsData.value.map { if (it.ChampName == updated.ChampName) updated else it }
+                }
+            }
+        }
+    }
+
+    fun setChosenMapByTextRecognition(mapName: String) {
+        if (_choosenMap.value.isEmpty()) {
+            setChosenMapByName(mapName)
+        }
+    }
+
+    fun setLanguage(lang: String) {}
 
     val unfilteredChosableChampList: StateFlow<List<ChampData>> =
         dataFlowForChampListWithScores(false, false, false)
@@ -210,6 +280,26 @@ class MainViewModel() : ViewModel() {
 
     fun updateMapsSearchQuery(query: String) {
         _filterMapsString.value = query
+    }
+
+    fun updateOcrContrast(contrast: Float) {
+        _ocrContrast.value = contrast
+        OcrEngine.setContrast(contrast)
+    }
+
+    fun updateOcrBrightness(brightness: Float) {
+        _ocrBrightness.value = brightness
+        OcrEngine.setBrightness(brightness)
+    }
+
+    fun updateOcrThreshold(threshold: Float) {
+        _ocrThreshold.value = threshold
+        OcrEngine.setThreshold(threshold)
+    }
+
+    fun updateOcrScale(scale: Float) {
+        _ocrScale.value = scale
+        OcrEngine.setScale(scale)
     }
 
     fun processOcrBitmap(bitmap: ImageBitmap) {
@@ -444,11 +534,16 @@ class MainViewModel() : ViewModel() {
             initialValue = emptyList()
         )
 
+    private val jsonParser = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
+
     private fun loadJson() {
         viewModelScope.launch(Dispatchers.Default) {
             val readBytes = Res.readBytes("files/output.json")
             val jsonString = readBytes.decodeToString()
-            val champData = Json.decodeFromString<List<ChampData>>(jsonString)
+            val champData = jsonParser.decodeFromString<List<ChampData>>(jsonString)
             _allChampsData.value = champData
         }
     }

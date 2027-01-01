@@ -12,6 +12,34 @@ import kotlin.coroutines.resume
 import kotlin.js.ExperimentalWasmJsInterop
 
 @JsFun("""
+(contrast) => {
+    window._hotsOcrContrast = contrast;
+}
+""")
+private external fun jsSetOcrContrast(contrast: Float)
+
+@JsFun("""
+(brightness) => {
+    window._hotsOcrBrightness = brightness;
+}
+""")
+private external fun jsSetOcrBrightness(brightness: Float)
+
+@JsFun("""
+(threshold) => {
+    window._hotsOcrThreshold = threshold;
+}
+""")
+private external fun jsSetOcrThreshold(threshold: Float)
+
+@JsFun("""
+(scale) => {
+    window._hotsOcrScale = scale;
+}
+""")
+private external fun jsSetScale(scale: Float)
+
+@JsFun("""
 (onSuccess, onError) => {
     const dataUrl = window._lastCapturedDataUrl;
     if (!dataUrl) {
@@ -71,5 +99,29 @@ actual object OcrEngine {
         }
 
         return OcrProcessor.processTextBlocks(blocks, width, height)
+    }
+
+    actual fun setContrast(contrast: Float) {
+        try {
+            jsSetOcrContrast(contrast)
+        } catch (_: Throwable) {}
+    }
+
+    actual fun setBrightness(brightness: Float) {
+        try {
+            jsSetOcrBrightness(brightness)
+        } catch (_: Throwable) {}
+    }
+
+    actual fun setThreshold(threshold: Float) {
+        try {
+            jsSetOcrThreshold(threshold)
+        } catch (_: Throwable) {}
+    }
+
+    actual fun setScale(scale: Float) {
+        try {
+            jsSetScale(scale)
+        } catch (_: Throwable) {}
     }
 }

@@ -39,4 +39,40 @@ actual object OcrEngine {
             OcrProcessor.processTextBlocks(emptyList(), width, height)
         }
     }
+
+    actual fun setContrast(contrast: Float) {
+        try {
+            val windowObj = js("window")
+            windowObj._hotsOcrContrast = contrast
+        } catch (e: Throwable) {
+            e.printStackTrace()
+        }
+    }
+
+    actual fun setBrightness(brightness: Float) {
+        try {
+            val windowObj = js("window")
+            windowObj._hotsOcrBrightness = brightness
+        } catch (e: Throwable) {
+            e.printStackTrace()
+        }
+    }
+
+    actual fun setThreshold(threshold: Float) {
+        try {
+            val windowObj = js("window")
+            windowObj._hotsOcrThreshold = threshold
+        } catch (e: Throwable) {
+            e.printStackTrace()
+        }
+    }
+
+    actual fun setScale(scale: Float) {
+        try {
+            val windowObj = js("window")
+            windowObj._hotsOcrScale = scale
+        } catch (e: Throwable) {
+            e.printStackTrace()
+        }
+    }
 }

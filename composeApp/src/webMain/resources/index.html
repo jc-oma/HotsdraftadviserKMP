@@ -9,16 +9,21 @@
     <script>
     window._hotsMaskImage = new Image();
     window._hotsMaskImage.src = 'mask_champs_and_map_name_reverse_ink.png';
+    window._hotsOcrContrast = 1.4;
+    window._hotsOcrBrightness = 0;
+    window._hotsOcrThreshold = 0;
+    window._hotsOcrScale = 1.0;
 
     window._hotsApplyMaskAndEnhance = function(sourceCanvas) {
-        const width = sourceCanvas.width;
-        const height = sourceCanvas.height;
+        const scale = (window._hotsOcrScale !== undefined && window._hotsOcrScale > 0) ? window._hotsOcrScale : 1.0;
+        const width = Math.round(sourceCanvas.width * scale);
+        const height = Math.round(sourceCanvas.height * scale);
         const processedCanvas = document.createElement('canvas');
         processedCanvas.width = width;
         processedCanvas.height = height;
         const ctx = processedCanvas.getContext('2d');
 
-        // Draw original frame
+        // Draw scaled original frame
         ctx.drawImage(sourceCanvas, 0, 0, width, height);
 
         // Apply mask_champs_and_map_name_reverse_ink if loaded
@@ -37,8 +42,9 @@
             const f = frameData.data;
             const m = maskData.data;
 
-            // Enhance contrast factor
-            const contrast = 1.4;
+            const contrast = (window._hotsOcrContrast !== undefined) ? window._hotsOcrContrast : 1.4;
+            const brightness = (window._hotsOcrBrightness !== undefined) ? window._hotsOcrBrightness : 0;
+            const threshold = (window._hotsOcrThreshold !== undefined) ? window._hotsOcrThreshold : 0;
             const factor = (259 * (contrast * 255 + 255)) / (255 * (259 - contrast * 255));
 
             for (let i = 0; i < f.length; i += 4) {
@@ -51,10 +57,13 @@
                     f[i + 1] = 0;
                     f[i + 2] = 0;
                 } else {
-                    // Greyscale & Contrast enhance for OCR
+                    // Greyscale & Contrast & Brightness & Threshold enhance for OCR
                     let gray = 0.299 * f[i] + 0.587 * f[i + 1] + 0.114 * f[i + 2];
-                    gray = factor * (gray - 128) + 128;
+                    gray = factor * (gray - 128) + 128 + brightness;
                     gray = Math.min(255, Math.max(0, gray));
+                    if (threshold > 0) {
+                        gray = gray >= threshold ? 255 : 0;
+                    }
                     f[i] = gray;
                     f[i + 1] = gray;
                     f[i + 2] = gray;

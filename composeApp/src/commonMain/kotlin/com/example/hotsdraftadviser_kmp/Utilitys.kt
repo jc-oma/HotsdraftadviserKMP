@@ -100,6 +100,7 @@ object Utilitys {
             "Valla" -> return Difficulty.MEDIUM
             "Varian" -> return Difficulty.MEDIUM
             "Whitemane" -> return Difficulty.EXTREME
+            "Xalatath" -> return Difficulty.MEDIUM
             "Xul" -> return Difficulty.MEDIUM
             "Yrel" -> return Difficulty.HARD
             "Zagara" -> return Difficulty.MEDIUM
@@ -272,6 +273,7 @@ object Utilitys {
             "Valla" -> return Res.drawable.valla_card_portrait
             "Varian" -> return Res.drawable.varian_card_portrait
             "Whitemane" -> return Res.drawable.whitemane_card_portrait
+            "Xalatath" -> return Res.drawable.xalatath_card_portrait
             "Xul" -> return Res.drawable.xul_card_portrait
             "Yrel" -> return Res.drawable.yrel_card_portrait
             "Zagara" -> return Res.drawable.zagara_card_portrait
@@ -474,6 +476,7 @@ object Utilitys {
             "Whitemane" -> return GameOrigin.WARCRAFT
             "Xul" -> return GameOrigin.DIABLO
             "Yrel" -> return GameOrigin.WARCRAFT
+            "Xalatath" -> return GameOrigin.WARCRAFT
             "Zagara" -> return GameOrigin.STARCRAFT
             "Zeratul" -> return GameOrigin.STARCRAFT
             "Zarya" -> return GameOrigin.OVERWATCH

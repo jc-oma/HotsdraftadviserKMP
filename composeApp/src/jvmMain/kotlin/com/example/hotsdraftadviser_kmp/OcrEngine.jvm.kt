@@ -11,4 +11,20 @@ actual object OcrEngine {
         // Process bounding boxes according to the exact boundary logic
         return OcrProcessor.processTextBlocks(emptyList(), width, height)
     }
+
+    actual fun setContrast(contrast: Float) {
+        // no-op
+    }
+
+    actual fun setBrightness(brightness: Float) {
+        // no-op
+    }
+
+    actual fun setThreshold(threshold: Float) {
+        // no-op
+    }
+
+    actual fun setScale(scale: Float) {
+        // no-op
+    }
 }
